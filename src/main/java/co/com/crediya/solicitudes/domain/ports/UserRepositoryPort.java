@@ -7,4 +7,5 @@ public interface UserRepositoryPort {
     Mono<User> findByEmail(String email);
     Mono<User> findById(Long id);
     Mono<User> save(User user);
+    Mono<Boolean> existsByEmail(String email);
 }

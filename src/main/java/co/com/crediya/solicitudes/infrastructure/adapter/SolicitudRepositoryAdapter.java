@@ -1,12 +1,10 @@
 package co.com.crediya.solicitudes.infrastructure.adapter;
 
+import co.com.crediya.solicitudes.domain.model.gateway.SolicitudGateway;
+import co.com.crediya.solicitudes.domain.model.Solicitud;
 import co.com.crediya.solicitudes.domain.ports.SolicitudRepositoryPort;
-import co.com.crediya.solicitudes.infrastructure.dto.PagedResponseDto;
-import co.com.crediya.solicitudes.infrastructure.dto.SolicitudResponseDto;
-import co.com.crediya.solicitudes.infrastructure.entity.SolicitudEntity;
 import co.com.crediya.solicitudes.infrastructure.mapper.SolicitudMapper;
-import co.com.crediya.solicitudes.infrastructure.repository.SolicitudR2dbcRepository;
-import lombok.RequiredArgsConstructor;
+import co.com.crediya.solicitudes.infrastructure.repository.SpringSolicitudReactiveRepository;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -14,38 +12,38 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 
 @Component
-@RequiredArgsConstructor
-public class SolicitudRepositoryAdapter implements SolicitudRepositoryPort {
+public class SolicitudRepositoryAdapter implements SolicitudRepositoryPort, SolicitudGateway {
 
-    private final SolicitudR2dbcRepository repository;
+    private final SpringSolicitudReactiveRepository repository;
     private final SolicitudMapper mapper;
 
+    public SolicitudRepositoryAdapter(SpringSolicitudReactiveRepository repository, SolicitudMapper mapper){
+        this.repository = repository;
+        this.mapper = mapper;
+    }
+
     @Override
-    public Mono<PagedResponseDto<SolicitudResponseDto>> findSolicitudesPorEstados(
-            int page,
-            int size,
-            String estado,
-            List<String> estadosValidos
-    ) {
-        int offset = page * size;
+    public Mono<Solicitud> save(Solicitud s) {
+        // default state if null
+        if(s.getEstadoSolicitud()==null) s.setEstadoSolicitud("Pendiente de revisión");
+        return repository.save(mapper.toEntity(s)).map(mapper::toDomain);
+    }
 
-        Flux<SolicitudEntity> flux = (estado != null)
-                ? repository.findByEstadoSolicitud(estado, size, offset)
-                : repository.findByEstados(estadosValidos, size, offset);
+    @Override
+    public Flux<Solicitud> findAll() {
+        return repository.findAll().map(mapper::toDomain);
+    }
 
-        Mono<Long> total = (estado != null)
-                ? repository.countByEstadoSolicitud(estado)
-                : repository.countByEstados(estadosValidos);
+    @Override
+    public Mono<Long> countByEstados(List<String> estados) {
+        return repository.findByEstadoSolicitudIn(estados).count();
+    }
 
-        return flux
-                .map(mapper::toDto)
-                .collectList()
-                .zipWith(total)
-                .map(tuple -> new PagedResponseDto<>(
-                        tuple.getT1(),
-                        page,
-                        size,
-                        tuple.getT2()
-                ));
+    @Override
+    public Flux<Solicitud> findByEstadosPaged(List<String> estados, int page, int size) {
+        return repository.findByEstadoSolicitudIn(estados)
+                .map(mapper::toDomain)
+                .skip((long) page * size)
+                .take(size);
     }
 }

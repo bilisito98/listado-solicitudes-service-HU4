@@ -1,53 +1,58 @@
 package co.com.crediya.solicitudes.config;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.*;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
+import java.security.Key;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @Component
 public class JwtProvider {
 
-    private final String secretKey = "clave-secreta-demo";
-    private final long expiration = 3600000;
+    private final Key key = Keys.hmacShaKeyFor("EstaEsUnaClaveMuyLargaParaTest_y_no_usarla_en_produccion123456".getBytes());
+    private final long validity = 1000L * 60 * 60 * 24; // 24 horas
 
-    public String generateToken(Long userId, String email, String roles) {
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("roles", roles);
+    public String generateToken(Long id, String email, String rolesCsv) {
+        Date now = new Date();
+        Date exp = new Date(now.getTime() + validity);
+
         return Jwts.builder()
-                .setClaims(claims)
-                .setSubject(email)
-                .setId(userId.toString())
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + expiration))
-                .signWith(SignatureAlgorithm.HS256, secretKey)
+                .setSubject(String.valueOf(id))
+                .claim("email", email)
+                .claim("roles", rolesCsv)
+                .setIssuedAt(now)
+                .setExpiration(exp)
+                .signWith(key, SignatureAlgorithm.HS256)
                 .compact();
     }
 
+    public Jws<Claims> validateAndGetClaims(String token) {
+        return Jwts.parserBuilder()
+                .setSigningKey(key)
+                .build()
+                .parseClaimsJws(token);
+    }
+
     public Long getUserIdFromToken(String token) {
-        return Long.valueOf(getAllClaimsFromToken(token).getId());
+        Claims claims = validateAndGetClaims(token).getBody();
+        return Long.parseLong(claims.getSubject());
     }
 
-    public String getEmailFromToken(String token) {
-        return getAllClaimsFromToken(token).getSubject();
-    }
+    public Collection<? extends GrantedAuthority> getAuthorities(String token) {
+        Claims claims = validateAndGetClaims(token).getBody();
+        String roles = claims.get("roles", String.class);
 
-    public List<SimpleGrantedAuthority> getAuthorities(String token) {
-        String roles = (String) getAllClaimsFromToken(token).get("roles");
+        if (roles == null || roles.isBlank()) {
+            return Collections.emptyList();
+        }
+
         return Arrays.stream(roles.split(","))
                 .map(String::trim)
                 .map(SimpleGrantedAuthority::new)
                 .collect(Collectors.toList());
-    }
-
-    private Claims getAllClaimsFromToken(String token) {
-        return Jwts.parser()
-                .setSigningKey(secretKey)
-                .parseClaimsJws(token)
-                .getBody();
     }
 }

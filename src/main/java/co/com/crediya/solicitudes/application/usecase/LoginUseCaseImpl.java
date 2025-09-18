@@ -1,6 +1,7 @@
 package co.com.crediya.solicitudes.application.usecase;
 
 import co.com.crediya.solicitudes.config.JwtProvider;
+import co.com.crediya.solicitudes.infrastructure.exception.UserNotFoundException;
 import co.com.crediya.solicitudes.domain.model.LoginRequest;
 import co.com.crediya.solicitudes.domain.model.LoginResponse;
 import co.com.crediya.solicitudes.domain.model.User;
@@ -8,6 +9,8 @@ import co.com.crediya.solicitudes.domain.ports.UserRepositoryPort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
+
+import java.util.stream.Collectors;
 
 @Service
 public class LoginUseCaseImpl implements LoginUseCase {
@@ -27,6 +30,7 @@ public class LoginUseCaseImpl implements LoginUseCase {
     @Override
     public Mono<LoginResponse> login(LoginRequest request) {
         return userRepository.findByEmail(request.getEmail())
+                .switchIfEmpty(Mono.error(new UserNotFoundException("Usuario no encontrado")))
                 .flatMap(user -> validatePassword(user, request.getPassword()));
     }
 
@@ -35,7 +39,7 @@ public class LoginUseCaseImpl implements LoginUseCase {
             String token = jwtProvider.generateToken(
                     user.getId(),
                     user.getEmail(),
-                    String.join(",", user.getRoles())
+                    user.getRoles().stream().collect(Collectors.joining(","))
             );
             return Mono.just(new LoginResponse(token));
         } else {

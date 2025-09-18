@@ -1,4 +1,7 @@
 spring:
+  application:
+    name: crediya-app
+
   r2dbc:
     url: r2dbc:postgresql://dpg-d2n56fqli9vc73bnvas0-a.oregon-postgres.render.com:5432/creditya_db
     username: creditya_db_user
@@ -8,9 +11,22 @@ spring:
     init:
       mode: always
 
+  main:
+    web-application-type: reactive
+
+  jackson:
+    serialization:
+      INDENT_OUTPUT: true
+
 logging:
   level:
     org.springframework.r2dbc: DEBUG
+    org.springframework.security: DEBUG
+    co.com.crediya: DEBUG
 
 server:
   port: 8080
+
+jwt:
+  secret: mySecretKeySuperSeguraParaCrediya12345
+  expiration: 86400000 # 1 día en milisegundos

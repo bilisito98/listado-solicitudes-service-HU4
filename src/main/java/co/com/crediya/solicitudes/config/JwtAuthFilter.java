@@ -25,7 +25,8 @@ public class JwtAuthFilter implements WebFilter {
                 var authorities = jwtProvider.getAuthorities(token);
                 var authentication = new UsernamePasswordAuthenticationToken(userId, null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
         return chain.filter(exchange);
     }

@@ -5,5 +5,5 @@ import co.com.crediya.solicitudes.infrastructure.dto.SolicitudResponseDto;
 import reactor.core.publisher.Mono;
 
 public interface ListarSolicitudesUseCase {
-    Mono<PagedResponseDto<SolicitudResponseDto>> listarSolicitudes(int page, int size, String estado);
+    Mono<PagedResponseDto<SolicitudResponseDto>> listar(int page, int size, String estado);
 }

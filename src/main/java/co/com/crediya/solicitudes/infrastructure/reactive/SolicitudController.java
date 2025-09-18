@@ -1,41 +1,63 @@
 package co.com.crediya.solicitudes.infrastructure.reactive;
 
+import co.com.crediya.solicitudes.application.usecase.CreateSolicitudUseCase;
 import co.com.crediya.solicitudes.application.usecase.ListarSolicitudesUseCase;
-import co.com.crediya.solicitudes.infrastructure.dto.PagedResponseDto;
+import co.com.crediya.solicitudes.domain.model.Solicitud;
+import co.com.crediya.solicitudes.infrastructure.dto.SolicitudRequestDto;
 import co.com.crediya.solicitudes.infrastructure.dto.SolicitudResponseDto;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.MediaType;
-import org.springframework.security.access.prepost.PreAuthorize;
+import co.com.crediya.solicitudes.infrastructure.dto.PagedResponseDto;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/v1/solicitud")
-@RequiredArgsConstructor
-@Tag(name = "Solicitudes", description = "Operaciones relacionadas con solicitudes")
 public class SolicitudController {
 
+    private final CreateSolicitudUseCase createSolicitudUseCase;
     private final ListarSolicitudesUseCase listarSolicitudesUseCase;
 
-    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @PreAuthorize("hasRole('ASESOR')")
-    @Operation(
-            summary = "Listar solicitudes",
-            description = "Obtiene una lista paginada de solicitudes en estado Pendiente de revisión, Rechazadas o Revisión manual"
-    )
-    public Mono<PagedResponseDto<SolicitudResponseDto>> listar(
-            @Parameter(description = "Número de página", example = "0")
+    public SolicitudController(CreateSolicitudUseCase createSolicitudUseCase,
+                               ListarSolicitudesUseCase listarSolicitudesUseCase){
+        this.createSolicitudUseCase = createSolicitudUseCase;
+        this.listarSolicitudesUseCase = listarSolicitudesUseCase;
+    }
+
+    @PostMapping
+    public Mono<ResponseEntity<SolicitudResponseDto>> crear(@RequestBody SolicitudRequestDto dto,
+                                                            @RequestHeader(value = "X-Caller-Email", required = false) String callerEmail) {
+        Solicitud s = new Solicitud();
+        s.setDocumentoIdentidad(dto.getDocumentoIdentidad());
+        s.setMonto(dto.getMonto());
+        s.setPlazo(dto.getPlazo());
+        s.setTipoPrestamo(dto.getTipoPrestamo());
+        s.setNombreCliente(dto.getNombre());
+        s.setEmailCliente(dto.getEmail());
+        s.setSalarioBase(dto.getSalarioBase());
+        return createSolicitudUseCase.create(s, callerEmail)
+                .map(saved -> {
+                    SolicitudResponseDto out = new SolicitudResponseDto();
+                    out.setMonto(saved.getMonto());
+                    out.setPlazo(saved.getPlazo());
+                    out.setEmail(saved.getEmailCliente());
+                    out.setNombre(saved.getNombreCliente());
+                    out.setTipoPrestamo(saved.getTipoPrestamo());
+                    out.setTasaInteres(saved.getTasaInteres());
+                    out.setEstadoSolicitud(saved.getEstadoSolicitud());
+                    out.setSalarioBase(saved.getSalarioBase());
+                    out.setMontoMensualSolicitud(saved.getMontoMensualSolicitud());
+                    return ResponseEntity.ok(out);
+                })
+                .onErrorResume(e -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @GetMapping
+    public Mono<ResponseEntity<PagedResponseDto<SolicitudResponseDto>>> listar(
             @RequestParam(defaultValue = "0") int page,
-
-            @Parameter(description = "Tamaño de página", example = "10")
             @RequestParam(defaultValue = "10") int size,
-
-            @Parameter(description = "Estado opcional para filtrar (ej: Pendiente de revisión)")
-            @RequestParam(required = false) String estado
-    ) {
-        return listarSolicitudesUseCase.listarSolicitudes(page, size, estado);
+            @RequestParam(required = false) String estado) {
+        return listarSolicitudesUseCase.listar(page, size, estado)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> Mono.just(ResponseEntity.badRequest().build()));
     }
 }

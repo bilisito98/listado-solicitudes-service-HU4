@@ -5,7 +5,5 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class SolicitudesApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(SolicitudesApplication.class, args);
-    }
+    public static void main(String[] args) {SpringApplication.run(SolicitudesApplication.class, args);}
 }
